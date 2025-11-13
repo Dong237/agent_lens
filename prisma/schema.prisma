@@ -1,0 +1,237 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserType {
+  FOUNDER_PM
+  INVESTOR
+  ENGINEER_RESEARCHER
+}
+
+enum SubscriptionTier {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum AgentCategory {
+  CUSTOMER_SERVICE
+  DATA_ANALYSIS
+  CODE_GENERATION
+  CONTENT_CREATION
+  AUTOMATION
+  RESEARCH
+  OTHER
+}
+
+enum AgentStatus {
+  ACTIVE
+  BETA
+  DEPRECATED
+  COMING_SOON
+}
+
+model User {
+  id            String           @id @default(cuid())
+  name          String?
+  email         String           @unique
+  emailVerified DateTime?
+  password      String
+  image         String?
+  role          UserRole         @default(USER)
+  userType      UserType         @default(FOUNDER_PM)
+  company       String?
+  position      String?
+
+  subscription  Subscription?
+  savedAgents   SavedAgent[]
+  analytics     UserAnalytics[]
+  preferences   UserPreferences?
+
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model Subscription {
+  id                String            @id @default(cuid())
+  userId            String            @unique
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tier              SubscriptionTier  @default(FREE)
+  status            String            @default("active")
+
+  stripeCustomerId       String?   @unique
+  stripeSubscriptionId   String?   @unique
+  stripePriceId          String?
+  stripeCurrentPeriodEnd DateTime?
+
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+}
+
+model UserPreferences {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  emailNotifications    Boolean  @default(true)
+  weeklyDigest          Boolean  @default(true)
+  trendingAlerts        Boolean  @default(false)
+
+  favoriteCategories    String[]
+  interests             String[]
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Agent {
+  id              String         @id @default(cuid())
+  name            String
+  slug            String         @unique
+  description     String
+  longDescription String?
+  website         String?
+  logo            String?
+
+  category        AgentCategory
+  status          AgentStatus    @default(ACTIVE)
+
+  company         String?
+  foundedDate     DateTime?
+  teamSize        String?
+  funding         String?
+  investors       String[]
+
+  pricing         Json?
+  features        String[]
+  useCases        String[]
+  integrations    String[]
+
+  technologyStack String[]
+  apiAvailable    Boolean        @default(false)
+  openSource      Boolean        @default(false)
+
+  metrics         AgentMetrics?
+  savedBy         SavedAgent[]
+
+  views           Int            @default(0)
+  trending        Boolean        @default(false)
+  featured        Boolean        @default(false)
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([category])
+  @@index([status])
+  @@index([trending])
+}
+
+model AgentMetrics {
+  id                  String   @id @default(cuid())
+  agentId             String   @unique
+  agent               Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  monthlyActiveUsers  Int?
+  totalUsers          Int?
+  growthRate          Float?
+
+  performanceScore    Float?
+  accuracyRate        Float?
+  responseTime        Float?
+  uptime              Float?
+
+  githubStars         Int?
+  githubForks         Int?
+
+  sentimentScore      Float?
+  userRating          Float?
+  reviewCount         Int?
+
+  lastUpdated         DateTime @updatedAt
+  createdAt           DateTime @default(now())
+}
+
+model SavedAgent {
+  id        String   @id @default(cuid())
+  userId    String
+  agentId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  notes     String?
+  tags      String[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, agentId])
+  @@index([userId])
+}
+
+model UserAnalytics {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  event     String
+  metadata  Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([event])
+  @@index([createdAt])
+}
+
+model MarketTrend {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  category    String
+  impact      String
+
+  dataPoints  Json
+  insights    String[]
+
+  startDate   DateTime
+  endDate     DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@index([startDate])
+}
+
+model NewsItem {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  excerpt     String?
+  source      String
+  url         String?
+  imageUrl    String?
+
+  category    String
+  tags        String[]
+  relatedAgents String[]
+
+  publishedAt DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([category])
+  @@index([publishedAt])
+}
